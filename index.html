@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colorado Rail Service Locator</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://js.arcgis.com/5.1/esri/themes/light/main.css" />
+  <script type="module" src="https://js.arcgis.com/5.1/"></script>
+</head>
+<body>
+  <div class="layout">
+    <header class="layout-header">Header</header>
+    <aside class="layout-left" aria-label="Left sidebar">
+      Layer Visibility
+      <arcgis-layer-list reference-element="myMap"></arcgis-layer-list>
+      Legend
+      <arcgis-legend reference-element="myMap"></arcgis-legend>
+    </aside>
+    <main class="layout-main">
+      <arcgis-map item-id="07ece15b79ec4204ba25afa5e1f54a23" center="-105.47, 39.01" zoom="7" id="myMap">
+        <arcgis-zoom slot="top-left"></arcgis-zoom>
+          <arcgis-popup slot="popup"></arcgis-popup>
+      </arcgis-map>
+    </main>
+    <aside class="layout-right" aria-label="Right sidebar">Right sidebar</aside>
+    
+    <script type="module">
+      // Import specific JS libraries we need for this analysis
+      const [Map, FeatureLayer, Graphic, GraphicsLayer, MapView, Extent, geometryEngine] = await $arcgis.import([
+        "@arcgis/core/Map.js",
+        "@arcgis/core/layers/FeatureLayer.js",
+        "@arcgis/core/Graphic.js",
+        "@arcgis/core/layers/GraphicsLayer.js",
+        "@arcgis/core/views/MapView.js",
+        "@arcgis/core/geometry/Extent.js",
+        "@arcgis/core/geometry/geometryEngine.js"
+      ]);
+
+      const stationLayer = new FeatureLayer({
+        portalItem: {
+          id: "98c6bc36c2c842dabf6f02dd890e8977", //RTD Stations ??
+          },
+          outFields: ["*"],
+        });
+
+      const viewElement = document.querySelector("arcgis-map");
+      await viewElement.viewOnReady();
+      const map = viewElement.map;
+
+      // Get a reference to the popup component
+      const popupComponent = viewElement.querySelector("arcgis-popup");
+      await popupComponent.componentOnReady();
+
+      // 1. Define a renderer for how the graphics should look
+      // (This is required for the legend to know what symbol to draw)
+      const highlightRenderer = {
+        type: "simple",
+        symbol: {
+          type: "simple-marker",
+          color: "red",
+          size: "10px",
+          outline: { color: "white", width: 1 }
+        }
+      };
+
+      // 2. Create the client-side FeatureLayer
+      const graphicsLayer = new FeatureLayer({
+        title: "RTD Stations", // <--- THIS is the name that appears in the Legend
+        source: [], // Start with an empty array of graphics
+        objectIdField: "OBJECTID",
+        fields: [{
+          name: "OBJECTID",
+          type: "oid"
+        }],
+        geometryType: "point",
+        renderer: highlightRenderer
+      });
+
+      map.add(graphicsLayer);
+      const view = viewElement.view;
+
+      const queryExtent = view.extent.clone();
+
+      // Station FeatureLayer Test
+      const staquery = stationLayer.createQuery();
+      staquery.geometry = queryExtent;
+      staquery.spatialRelationship = "intersects"; //intersects
+      staquery.returnGeometry = true;
+      staquery.outFields = ["NAME"];
+      let stanames = "";
+
+      stationLayer.queryFeatures(staquery).then((staresults) => {
+
+      staresults.features.forEach((feature) => {
+
+        // 1. Give each feature an OBJECTID so the FeatureLayer can track them
+        feature.attributes.OBJECTID = feature.attributes.OBJECTID || Math.floor(Math.random() * 1000000);
+
+        // 2. Use applyEdits to push the graphics to the layer (DO NOT update .source)
+        graphicsLayer.applyEdits({
+          addFeatures: staresults.features
+        });
+
+        const attributes = feature.attributes;
+        const featureName = attributes["NAME"];
+        stanames = stanames + featureName + "<br>"
+        
+      });
+
+      console.log("Names of features found " + stanames);
+
+      });
+
+      </script>
+    <footer class="layout-footer">Footer</footer>
+  </div>
+
+</body>
+</html>
