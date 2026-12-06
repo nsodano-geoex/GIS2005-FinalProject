@@ -35,12 +35,19 @@
     </main>
  
     <aside class="layout-right" aria-label="Station lists">
+      <div class="planned-toggle">
+        <label class="switch">
+          <input type="checkbox" id="toggle-planned" role="switch" checked>
+          <span class="switch-track" aria-hidden="true"></span>
+          <span>Show planned rail</span>
+        </label>
+      </div>
       <section class="rail-group rail-national">
         <h2>National Rail (Amtrak)</h2>
         <ul id="list-amtrak" class="station-list"></ul>
       </section>
       <section class="rail-group rail-regional">
-        <h2>Regional Rail (COCO)</h2>
+        <h2>Regional Rail (COCO)<br><small>Est. 2029</small></h2>
         <ul id="list-coco" class="station-list"></ul>
       </section>
       <section class="rail-group rail-local">
@@ -274,9 +281,12 @@ const [amtrakItems, cocoItems, rtdItems] = await Promise.all([
 const GEOCODE_URL = "https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates";
 const GEOCODE_API_KEY = "AAPTazpE0AE-XqYkgF4C7UtNIgA..p7gWQMARC4S9ntwMvu3q87d96LhfuQj1KPzSRPiFGjtzwBxdT2zBKubEfwtX-bO5cPvQj7-eU4oWlw_-nnc-q_APtonHQZitGTHfsY3dHBtHJcMSGtGM77Bedrq0NN-dAHqa7Io3nfs549R7H99UX2Lio_lfQFhkhQ1f2GqwXJltUf9kF-ah3hDpX6LOSazQ8dSR93m6nFaqQZCg0RSO-mv96NXktpDW9m68AeLHhF7XtZgW8tE6AT1_Lj16uYp7"; // restricted to your site + geocoding only
 
+let showPlanned = true;   // toggle state
+let lastSearch = null;    // most recent geocoded address, so we can redo the results
+
 const groups = [
   { label: "Amtrak", items: amtrakItems },
-  { label: "COCO", items: cocoItems },
+  { label: "COCO (est. 2029)", items: cocoItems, planned: true },
   { label: "RTD", items: rtdItems }
 ];
 
@@ -354,6 +364,56 @@ const finderInput = document.getElementById("finder-input");
 const finderStatus = document.getElementById("finder-status");
 const finderResults = document.getElementById("finder-results");
 
+function renderNearest(found, { refit = false } = {}) {
+  clearNearestHighlights();
+
+  // Searched-location marker (removeAll also clears old halos)
+  const userPoint = new Point({ longitude: found.longitude, latitude: found.latitude });
+  view.graphics.removeAll();
+  view.graphics.add(new Graphic({
+    geometry: userPoint,
+    symbol: {
+      type: "simple-marker", style: "diamond", color: "#3498db", size: "14px",
+      outline: { color: "white", width: 2 }
+    }
+  }));
+
+  // Nearest station per service; planned rail is skipped when the toggle is off
+  const nearest = groups
+    .filter(g => showPlanned || !g.planned)
+    .map(g => ({ label: g.label, best: nearestStation(g.items, found.longitude, found.latitude) }))
+    .filter(r => r.best);
+
+  finderStatus.textContent = `Nearest stations to ${found.address}:`;
+  finderResults.replaceChildren(...nearest.map(({ label, best }) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = `${label}: ${best.label} (${best.miles.toFixed(1)} mi)`;
+    btn.addEventListener("click", () => showStation(best.feature));
+    li.append(btn);
+    return li;
+  }));
+
+  nearest.forEach(({ best }) => {
+    view.graphics.add(new Graphic({
+      geometry: best.feature.geometry,
+      symbol: {
+        type: "simple-marker", style: "circle", color: [0, 0, 0, 0], size: "24px",
+        outline: { color: "#8e44ad", width: 3 }
+      }
+    }));
+    best.button?.classList.add("is-nearest");
+    best.button?.setAttribute("aria-current", "true");
+    best.button?.scrollIntoView({ block: "nearest" });
+  });
+
+  if (refit) {
+    const fitPoints = [userPoint, ...nearest.map(r => toLonLat(r.best.feature.geometry))].filter(Boolean);
+    view.goTo({ target: fitExtent(fitPoints) }).catch(() => {});
+  }
+}
+
 finderForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = finderInput.value.trim();
@@ -366,66 +426,37 @@ finderForm.addEventListener("submit", async (event) => {
   try {
     const found = await geocodeAddress(text);
     if (!found) {
+      lastSearch = null;
       finderStatus.textContent = "No match found. Try adding a city or ZIP code.";
       return;
     }
-
-    // Mark the searched location on the map
-    const userPoint = new Point({ longitude: found.longitude, latitude: found.latitude });
-    view.graphics.removeAll();
-    view.graphics.add(new Graphic({
-      geometry: userPoint,
-      symbol: {
-        type: "simple-marker", style: "diamond", color: "#3498db", size: "14px",
-        outline: { color: "white", width: 2 }
-      }
-    }));
-
-    // Nearest station in each list
-    const nearest = groups
-      .map(g => ({ label: g.label, best: nearestStation(g.items, found.longitude, found.latitude) }))
-      .filter(r => r.best);
-
-    finderStatus.textContent = `Nearest stations to ${found.address}:`;
-    finderResults.replaceChildren(...nearest.map(({ label, best }) => {
-      const li = document.createElement("li");
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = `${label}: ${best.label} (${best.miles.toFixed(1)} mi)`;
-      btn.addEventListener("click", () => showStation(best.feature));
-      li.append(btn);
-      return li;
-    }));
-
-    // Highlight each nearest station with a ring (hollow, so the station symbol stays visible)
-    nearest.forEach(({ best }) => {
-      view.graphics.add(new Graphic({
-        geometry: best.feature.geometry,
-        symbol: {
-          type: "simple-marker",
-          style: "circle",
-          color: [0, 0, 0, 0],
-          size: "24px",
-          outline: { color: "#8e44ad", width: 3 }
-        }
-      }));
-
-      // Highlight the matching row in the right sidebar
-      best.button?.classList.add("is-nearest");
-      best.button?.setAttribute("aria-current", "true");
-      best.button?.scrollIntoView({ block: "nearest" });
-
-    });
-
-    // Fit the searched address and all nearest stations
-    const fitPoints = [userPoint, ...nearest.map(r => toLonLat(r.best.feature.geometry))].filter(Boolean);
-    view.goTo({ target: fitExtent(fitPoints) }).catch(() => {});
-
+    lastSearch = found;
+    renderNearest(found, { refit: true });
   } catch (err) {
     console.error("Station finder failed:", err);
     finderStatus.textContent = "Sorry, the address search failed. Please try again.";
   }
 });
+
+// ---------- Show planned rail toggle ----------
+const plannedStationsLayer = findLayer("COCO Stations (Est. 2029)");
+const plannedRoutesLayer = findLayer("COCO Routes (Est. 2029)");
+const cocoSection = document.querySelector(".rail-regional");
+const plannedToggle = document.getElementById("toggle-planned");
+
+console.log("COCO Routes layer type:", plannedRoutesLayer?.type,
+            "| legendEnabled:", plannedRoutesLayer?.legendEnabled);
+
+function setPlannedVisible(on) {
+  showPlanned = on;
+  [plannedStationsLayer, plannedRoutesLayer].forEach(layer => { if (layer) layer.visible = on; });
+  cocoSection.hidden = !on;
+  if (!on) view.closePopup();                         // don't leave a COCO popup open
+  if (lastSearch) renderNearest(lastSearch);          // redo results, no re-zoom
+}
+
+plannedToggle.addEventListener("change", () => setPlannedVisible(plannedToggle.checked));
+setPlannedVisible(plannedToggle.checked);             // sync map with the default (ON)
 
 </script>
     <footer class="layout-footer">Footer</footer>
