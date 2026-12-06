@@ -50,10 +50,11 @@
     </aside>
     
     <script type="module">
-      const [FeatureLayer, Graphic, Point, webMercatorUtils] = await $arcgis.import([
+      const [FeatureLayer, Graphic, Point, Extent, webMercatorUtils] = await $arcgis.import([
         "@arcgis/core/layers/FeatureLayer.js",
         "@arcgis/core/Graphic.js",
         "@arcgis/core/geometry/Point.js",
+        "@arcgis/core/geometry/Extent.js",
         "@arcgis/core/geometry/support/webMercatorUtils.js"
       ]);
 
@@ -252,8 +253,8 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
       return li;
     }));
 
-  return items;
-    
+    return items;
+
   } catch (err) {
     console.error(`Could not build list for ${layer.title}:`, err);
     listEl.innerHTML = "<li style='padding:6px 8px'>Could not load stations</li>";
@@ -325,6 +326,20 @@ function nearestStation(items, lon, lat) {
   return best;
 }
 
+// Bounding box (in lon/lat) around a set of points, with a little breathing room
+function fitExtent(points) {
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  let xmin = Math.min(...xs), xmax = Math.max(...xs);
+  let ymin = Math.min(...ys), ymax = Math.max(...ys);
+
+  // Avoid zooming in absurdly far when everything is nearly the same spot (~3 miles minimum)
+  const minSpan = 0.05;
+  if (xmax - xmin < minSpan) { const c = (xmin + xmax) / 2; xmin = c - minSpan / 2; xmax = c + minSpan / 2; }
+  if (ymax - ymin < minSpan) { const c = (ymin + ymax) / 2; ymin = c - minSpan / 2; ymax = c + minSpan / 2; }
+
+  return new Extent({ xmin, ymin, xmax, ymax, spatialReference: { wkid: 4326 } }).expand(1.3);
+}
+
 const finderForm = document.getElementById("finder-form");
 const finderInput = document.getElementById("finder-input");
 const finderStatus = document.getElementById("finder-status");
@@ -372,8 +387,24 @@ finderForm.addEventListener("submit", async (event) => {
       return li;
     }));
 
-    // Fit the searched location and the nearest stations in view
-    view.goTo([userPoint, ...nearest.map(r => r.best.feature.geometry)]).catch(() => {});
+    // Highlight each nearest station with a ring (hollow, so the station symbol stays visible)
+    nearest.forEach(({ best }) => {
+      view.graphics.add(new Graphic({
+        geometry: best.feature.geometry,
+        symbol: {
+          type: "simple-marker",
+          style: "circle",
+          color: [0, 0, 0, 0],
+          size: "24px",
+          outline: { color: "#8e44ad", width: 3 }
+        }
+      }));
+    });
+
+    // Fit the searched address and all nearest stations
+    const fitPoints = [userPoint, ...nearest.map(r => toLonLat(r.best.feature.geometry))].filter(Boolean);
+    view.goTo({ target: fitExtent(fitPoints) }).catch(() => {});
+
   } catch (err) {
     console.error("Station finder failed:", err);
     finderStatus.textContent = "Sorry, the address search failed. Please try again.";
