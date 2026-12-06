@@ -60,6 +60,18 @@
       min-height: 80px;
     }
 
+    .rail-group { margin-bottom: 10px; background: #fff; border: 2px solid; }
+    .rail-group h2 { margin: 0; padding: 6px 8px; font-size: 0.85rem; text-align: center; text-transform: uppercase; color: #000; }
+    .rail-national { border-color: #ff0000; } .rail-national h2 { background: #ff0000; }
+    .rail-regional { border-color: #ffa500; } .rail-regional h2 { background: #ffa500; }
+    .rail-local { border-color: #ffd700; }
+    .rail-local h2 { background: #ffd700; }
+
+    .station-list { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; }
+    .station-list button { width: 100%; padding: 6px 8px; border: 0; border-bottom: 1px solid #ddd; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+    .station-list button:hover,
+    .station-list button:focus-visible { background: #f0f0f0; }
+
     /* small screens: one column */
     @media (max-width: 768px) {
       .layout {

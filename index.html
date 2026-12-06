@@ -23,7 +23,21 @@
           <arcgis-popup slot="popup"></arcgis-popup>
       </arcgis-map>
     </main>
-    <aside class="layout-right" aria-label="Right sidebar">Right sidebar</aside>
+ 
+    <aside class="layout-right" aria-label="Station lists">
+      <section class="rail-group rail-national">
+        <h2>National Rail (Amtrak)</h2>
+        <ul id="list-amtrak" class="station-list"></ul>
+      </section>
+      <section class="rail-group rail-regional">
+        <h2>Regional Rail (COCO)</h2>
+        <ul id="list-coco" class="station-list"></ul>
+      </section>
+      <section class="rail-group rail-local">
+        <h2>Local Rail (RTD)</h2>
+        <ul id="list-rtd" class="station-list"></ul>
+      </section>
+    </aside>
     
     <script type="module">
   const [FeatureLayer] = await $arcgis.import([
@@ -57,6 +71,12 @@
   stationquery.returnGeometry = true;
   const stationresults = await stationSource.queryFeatures(stationquery);
 
+  // Keep only stations that have a value in RAIL_LINES (ignores null, empty and whitespace-only)
+  const rtdStations = stationresults.features.filter(
+    f => String(f.attributes.RAIL_LINES ?? "").trim() !== ""
+  );
+  console.log(`RTD stations kept: ${rtdStations.length} of ${stationresults.features.length}`);
+
   // Query all rail lines (not just the initial view extent)
   const railquery = railSource.createQuery();
   railquery.where = "1=1";
@@ -67,7 +87,7 @@
   // Build the RTD Stations layer in one step
   const stationsLayer = new FeatureLayer({
     title: "RTD Stations", // name shown in the Legend / Layer List
-    source: stationresults.features,
+    source: rtdStations,            // was: stationresults.features
     objectIdField: stationSource.objectIdField,
     fields: stationSource.fields.map(f => f.clone()),
     geometryType: "point",
@@ -111,9 +131,7 @@
         style: "solid",
         color: "red",
         width: 2,
-      },
-      transparency: "0",
-      labelinginfo: null
+      }
     },
     popupTemplate: {
       title: "RTD Rail Lines: {FID}",
@@ -129,6 +147,107 @@
 
   map.add(railLayer);
   map.add(stationsLayer);
+
+const view = viewElement.view;
+
+function findLayer(title) {
+  const layer = map.allLayers.find(l => l.title === title);
+  if (!layer) console.warn(`Layer not found: "${title}"`);
+  return layer;
+}
+
+function resolveSource(layer) {
+  console.log(`${layer.title}: layer type =`, layer.type);
+  if (typeof layer.queryFeatures === "function") return { kind: "query", target: layer };
+  if (layer.type === "graphics") return { kind: "graphics", target: layer };
+  if (layer.type === "map-notes") {
+    // Stations should be point graphics; text labels live in textLayer
+    return layer.pointLayer ? { kind: "graphics", target: layer.pointLayer } : null;
+  }
+  if (layer.type === "group") {
+    const sub = layer.allLayers.find(l => typeof l.queryFeatures === "function");
+    if (sub) return { kind: "query", target: sub };
+    const gfx = layer.allLayers.find(l => l.type === "graphics");
+    if (gfx) return { kind: "graphics", target: gfx };
+  }
+  return null;
+}
+
+// Looks for a name-like field; falls back to the first feature's attribute keys
+function findNameField(layer, features = []) {
+  const names = layer.fields?.map(f => f.name)
+             ?? Object.keys(features[0]?.attributes ?? {});
+  const preferred = ["NAME", "Name", "name", "TITLE", "Title", "title", "STATION", "Station", "LABEL", "Label"];
+  return preferred.find(n => names.includes(n))
+      ?? names.find(n => /name/i.test(n))
+      ?? null;
+}
+
+async function buildStationList(layer, listEl, nameFieldOverride = null, where = "1=1") {
+  if (!layer) {
+    listEl.innerHTML = "<li style='padding:6px 8px'>Layer not available</li>";
+    return;
+  }
+  try {
+    await layer.load();
+    const src = resolveSource(layer);
+    if (!src) throw new Error(`No features found in a layer of type "${layer.type}"`);
+    await src.target.load?.();
+
+    let features;
+    if (src.kind === "query") {
+      ({ features } = await src.target.queryFeatures({
+        where,
+        outFields: ["*"],
+        returnGeometry: true
+      }));
+    } else {
+      features = src.target.graphics.toArray(); // note: `where` doesn't apply here
+    }
+
+    const nameField = nameFieldOverride ?? findNameField(src.target, features);
+    console.log(`${layer.title} -> name field:`, nameField, "| features:", features.length);
+    console.log(`${layer.title} attribute keys:`, Object.keys(features[0]?.attributes ?? {}));
+
+    // Make sure the popup has something to show if there's no template
+    const fallbackTemplate = { title: nameField ? `{${nameField}}` : layer.title };
+    if (src.kind === "query") {
+      if (!src.target.popupTemplate) src.target.popupTemplate = fallbackTemplate;
+    } else {
+      features.forEach(g => { if (!g.popupTemplate) g.popupTemplate = fallbackTemplate; });
+    }
+
+    const items = features
+      .map((feature, i) => ({
+        feature,
+        label: (nameField && feature.attributes?.[nameField]) || `${layer.title} ${i + 1}`
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+
+    listEl.replaceChildren(...items.map(({ feature, label }) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = label;
+      btn.addEventListener("click", async () => {
+        await view.goTo({ target: feature.geometry, zoom: 12 });
+        view.openPopup({ features: [feature], location: feature.geometry });
+      });
+      li.append(btn);
+      return li;
+    }));
+  } catch (err) {
+    console.error(`Could not build list for ${layer.title}:`, err);
+    listEl.innerHTML = "<li style='padding:6px 8px'>Could not load stations</li>";
+  }
+}
+
+await Promise.all([
+  buildStationList(findLayer("Amtrak Stations"), document.getElementById("list-amtrak"), "StationNam", "State = 'CO' AND StnType = 'TRAIN'"),
+  buildStationList(findLayer("COCO Stations (Est. 2029)"), document.getElementById("list-coco")),
+  buildStationList(stationsLayer, document.getElementById("list-rtd"))
+]);
+
 </script>
     <footer class="layout-footer">Footer</footer>
   </div>
