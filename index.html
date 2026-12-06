@@ -251,6 +251,9 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
       li.append(btn);
       return li;
     }));
+
+  return items;
+    
   } catch (err) {
     console.error(`Could not build list for ${layer.title}:`, err);
     listEl.innerHTML = "<li style='padding:6px 8px'>Could not load stations</li>";
