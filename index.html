@@ -243,12 +243,14 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
       }))
       .sort((a, b) => a.label.localeCompare(b.label));
 
-    listEl.replaceChildren(...items.map(({ feature, label }) => {
+    listEl.replaceChildren(...items.map((item) => {
+      const { feature, label } = item;
       const li = document.createElement("li");
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = label;
       btn.addEventListener("click", () => showStation(feature));
+      item.button = btn;   // lets the finder highlight this row later
       li.append(btn);
       return li;
     }));
@@ -326,6 +328,13 @@ function nearestStation(items, lon, lat) {
   return best;
 }
 
+function clearNearestHighlights() {
+  document.querySelectorAll(".station-list button.is-nearest").forEach(btn => {
+    btn.classList.remove("is-nearest");
+    btn.removeAttribute("aria-current");
+  });
+}
+
 // Bounding box (in lon/lat) around a set of points, with a little breathing room
 function fitExtent(points) {
   const xs = points.map(p => p.x), ys = points.map(p => p.y);
@@ -352,6 +361,7 @@ finderForm.addEventListener("submit", async (event) => {
 
   finderStatus.textContent = "Searching…";
   finderResults.replaceChildren();
+  clearNearestHighlights();
 
   try {
     const found = await geocodeAddress(text);
@@ -399,6 +409,12 @@ finderForm.addEventListener("submit", async (event) => {
           outline: { color: "#8e44ad", width: 3 }
         }
       }));
+
+      // Highlight the matching row in the right sidebar
+      best.button?.classList.add("is-nearest");
+      best.button?.setAttribute("aria-current", "true");
+      best.button?.scrollIntoView({ block: "nearest" });
+
     });
 
     // Fit the searched address and all nearest stations

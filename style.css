@@ -71,6 +71,8 @@
     .station-list button { width: 100%; padding: 6px 8px; border: 0; border-bottom: 1px solid #ddd; background: #fff; text-align: left; font: inherit; cursor: pointer; }
     .station-list button:hover,
     .station-list button:focus-visible { background: #f0f0f0; }
+    .station-list button.is-nearest { background: #ece3f5; font-weight: 600; box-shadow: inset 4px 0 0 #8e44ad; }
+    .station-list button.is-nearest:hover { background: #dccaee; }
 
     .finder { margin-bottom: 16px; padding: 8px; background: #fff; border: 2px solid #ccc; }
     .finder h2 { margin: 0 0 8px; font-size: 0.85rem; text-align: center; text-transform: uppercase; }
