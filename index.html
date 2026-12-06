@@ -12,10 +12,20 @@
   <div class="layout">
     <header class="layout-header">Header</header>
     <aside class="layout-left" aria-label="Left sidebar">
-      Layer Visibility
-      <arcgis-layer-list reference-element="myMap"></arcgis-layer-list>
-      Legend
+      <section class="finder">
+        <h2>Find a station near you</h2>
+        <form id="finder-form">
+          <label for="finder-input" class="visually-hidden">Address</label>
+          <input id="finder-input" type="text" placeholder="Enter address" autocomplete="street-address">
+          <button type="submit">Search</button>
+        </form>
+        <p id="finder-status" role="status"></p>
+        <ul id="finder-results" class="station-list"></ul>
+      </section>
+      <br>Legend
       <arcgis-legend reference-element="myMap"></arcgis-legend>
+      <!-- Layer Visibility
+      <arcgis-layer-list reference-element="myMap"></arcgis-layer-list> -->
     </aside>
     <main class="layout-main">
       <arcgis-map item-id="07ece15b79ec4204ba25afa5e1f54a23" center="-105.47, 39.01" zoom="7" id="myMap">
@@ -40,9 +50,12 @@
     </aside>
     
     <script type="module">
-  const [FeatureLayer] = await $arcgis.import([
-    "@arcgis/core/layers/FeatureLayer.js"
-  ]);
+      const [FeatureLayer, Graphic, Point, webMercatorUtils] = await $arcgis.import([
+        "@arcgis/core/layers/FeatureLayer.js",
+        "@arcgis/core/Graphic.js",
+        "@arcgis/core/geometry/Point.js",
+        "@arcgis/core/geometry/support/webMercatorUtils.js"
+      ]);
 
   const viewElement = document.querySelector("arcgis-map");
   await viewElement.viewOnReady();
@@ -183,10 +196,15 @@ function findNameField(layer, features = []) {
       ?? null;
 }
 
+async function showStation(feature) {
+  await view.goTo({ target: feature.geometry, zoom: 12 });
+  view.openPopup({ features: [feature], location: feature.geometry });
+}
+
 async function buildStationList(layer, listEl, nameFieldOverride = null, where = "1=1") {
   if (!layer) {
     listEl.innerHTML = "<li style='padding:6px 8px'>Layer not available</li>";
-    return;
+    return [];
   }
   try {
     await layer.load();
@@ -229,24 +247,135 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
       const btn = document.createElement("button");
       btn.type = "button";
       btn.textContent = label;
-      btn.addEventListener("click", async () => {
-        await view.goTo({ target: feature.geometry, zoom: 12 });
-        view.openPopup({ features: [feature], location: feature.geometry });
-      });
+      btn.addEventListener("click", () => showStation(feature));
       li.append(btn);
       return li;
     }));
   } catch (err) {
     console.error(`Could not build list for ${layer.title}:`, err);
     listEl.innerHTML = "<li style='padding:6px 8px'>Could not load stations</li>";
+    return [];
   }
 }
 
-await Promise.all([
+const [amtrakItems, cocoItems, rtdItems] = await Promise.all([
   buildStationList(findLayer("Amtrak Stations"), document.getElementById("list-amtrak"), "StationNam", "State = 'CO' AND StnType = 'TRAIN'"),
   buildStationList(findLayer("COCO Stations (Est. 2029)"), document.getElementById("list-coco")),
   buildStationList(stationsLayer, document.getElementById("list-rtd"))
 ]);
+
+// ---------- Find a station near you ----------
+const GEOCODE_URL = "https://geocode-api.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates";
+const GEOCODE_API_KEY = "AAPTazpE0AE-XqYkgF4C7UtNIgA..p7gWQMARC4S9ntwMvu3q87d96LhfuQj1KPzSRPiFGjtzwBxdT2zBKubEfwtX-bO5cPvQj7-eU4oWlw_-nnc-q_APtonHQZitGTHfsY3dHBtHJcMSGtGM77Bedrq0NN-dAHqa7Io3nfs549R7H99UX2Lio_lfQFhkhQ1f2GqwXJltUf9kF-ah3hDpX6LOSazQ8dSR93m6nFaqQZCg0RSO-mv96NXktpDW9m68AeLHhF7XtZgW8tE6AT1_Lj16uYp7"; // restricted to your site + geocoding only
+
+const groups = [
+  { label: "Amtrak", items: amtrakItems },
+  { label: "COCO", items: cocoItems },
+  { label: "RTD", items: rtdItems }
+];
+
+async function geocodeAddress(text) {
+  const params = new URLSearchParams({
+    f: "json",
+    singleLine: text,
+    sourceCountry: "USA",
+    searchExtent: "-109.5,36.5,-101.5,41.5", // roughly Colorado, padded; remove to search the whole US
+    maxLocations: "1",
+    outSR: "4326",
+    token: GEOCODE_API_KEY
+  });
+  const response = await fetch(`${GEOCODE_URL}?${params}`);
+  if (!response.ok) throw new Error(`Geocoding request failed (${response.status})`);
+  const data = await response.json();
+  if (data.error) throw new Error(data.error.message || "Geocoding error"); // bad/expired key lands here
+  const best = data.candidates?.[0];
+  return best
+    ? { longitude: best.location.x, latitude: best.location.y, address: best.address }
+    : null;
+}
+
+// Straight-line distance in miles (haversine)
+function milesBetween(lat1, lon1, lat2, lon2) {
+  const R = 3958.8, rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2
+          + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+// Web Mercator distances are distorted at Colorado's latitude, so measure in lon/lat
+function toLonLat(geom) {
+  const sr = geom?.spatialReference;
+  if (sr?.isWebMercator) return webMercatorUtils.webMercatorToGeographic(geom);
+  if (sr?.isGeographic) return geom;
+  return null;
+}
+
+function nearestStation(items, lon, lat) {
+  let best = null;
+  for (const item of items) {
+    const g = toLonLat(item.feature.geometry);
+    if (!g) continue;
+    const miles = milesBetween(lat, lon, g.y, g.x);
+    if (!best || miles < best.miles) best = { ...item, miles };
+  }
+  return best;
+}
+
+const finderForm = document.getElementById("finder-form");
+const finderInput = document.getElementById("finder-input");
+const finderStatus = document.getElementById("finder-status");
+const finderResults = document.getElementById("finder-results");
+
+finderForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const text = finderInput.value.trim();
+  if (!text) return;
+
+  finderStatus.textContent = "Searching…";
+  finderResults.replaceChildren();
+
+  try {
+    const found = await geocodeAddress(text);
+    if (!found) {
+      finderStatus.textContent = "No match found. Try adding a city or ZIP code.";
+      return;
+    }
+
+    // Mark the searched location on the map
+    const userPoint = new Point({ longitude: found.longitude, latitude: found.latitude });
+    view.graphics.removeAll();
+    view.graphics.add(new Graphic({
+      geometry: userPoint,
+      symbol: {
+        type: "simple-marker", style: "diamond", color: "#3498db", size: "14px",
+        outline: { color: "white", width: 2 }
+      }
+    }));
+
+    // Nearest station in each list
+    const nearest = groups
+      .map(g => ({ label: g.label, best: nearestStation(g.items, found.longitude, found.latitude) }))
+      .filter(r => r.best);
+
+    finderStatus.textContent = `Nearest stations to ${found.address}:`;
+    finderResults.replaceChildren(...nearest.map(({ label, best }) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = `${label}: ${best.label} (${best.miles.toFixed(1)} mi)`;
+      btn.addEventListener("click", () => showStation(best.feature));
+      li.append(btn);
+      return li;
+    }));
+
+    // Fit the searched location and the nearest stations in view
+    view.goTo([userPoint, ...nearest.map(r => r.best.feature.geometry)]).catch(() => {});
+  } catch (err) {
+    console.error("Station finder failed:", err);
+    finderStatus.textContent = "Sorry, the address search failed. Please try again.";
+  }
+});
 
 </script>
     <footer class="layout-footer">Footer</footer>

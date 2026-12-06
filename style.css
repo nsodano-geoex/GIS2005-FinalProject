@@ -72,6 +72,14 @@
     .station-list button:hover,
     .station-list button:focus-visible { background: #f0f0f0; }
 
+    .finder { margin-bottom: 16px; padding: 8px; background: #fff; border: 2px solid #ccc; }
+    .finder h2 { margin: 0 0 8px; font-size: 0.85rem; text-align: center; text-transform: uppercase; }
+    .finder form { display: flex; gap: 6px; }
+    .finder input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; }
+    .finder button[type="submit"] { padding: 6px 10px; font: inherit; cursor: pointer; }
+    #finder-status { margin: 8px 0 4px; font-size: 0.85rem; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
     /* small screens: one column */
     @media (max-width: 768px) {
       .layout {
