@@ -9,9 +9,22 @@
       margin: 0;
     }
 
+    .headertext {
+        font-family: "Trebuchet MS", sans-serif;
+        font-size: 32px;
+        font-weight: 600;
+        line-height: 1.5;
+        color: #ffffff;
+        text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.5);
+    }
+
+    a {
+        color: #ffffff;
+    }
+
     .layout {
       display: grid;
-      grid-template-columns: 300px minmax(0, 1fr) 250px;
+      grid-template-columns: 350px minmax(0, 1fr) 250px;
       grid-template-rows: auto 1fr auto;
       grid-template-areas:
         "header header header"
@@ -24,11 +37,16 @@
     }
 
     .layout > .layout-header {
-      grid-area: header;
-      padding: 16px;
-      background: #3498db;
-      color: #ffffff;
-      min-height: 80px;
+        grid-area: header;
+        padding: 16px;
+        /* background: #3498db; */
+        background-image: url("train_in_mountains.jpg");
+        background-size: cover;
+        background-position: center;
+        background-repeat: no-repeat;
+        vertical-align: bottom;
+        color: #ffffff;
+        min-height: 180px;
     }
 
     .layout > .layout-left {
@@ -56,18 +74,18 @@
       grid-area: footer;
       padding: 16px;
       background: #333333;
-      color: #ffffff;
+      color: #cfcfcf;
       min-height: 80px;
     }
 
     .rail-group { margin-bottom: 10px; background: #fff; border: 2px solid; }
     .rail-group h2 { margin: 0; padding: 6px 8px; font-size: 0.85rem; text-align: center; text-transform: uppercase; color: #000; }
     .rail-national { border-color: #3d7eff; } .rail-national h2 { background: #3d7eff; }
-    .rail-regional { border-color: #ffa500; } .rail-regional h2 { background: #ffa500; }
+    .rail-regional { border-color: #ffbb00; } .rail-regional h2 { background: #ffbb00; }
     .rail-local { border-color: #ff0000; }
     .rail-local h2 { background: #ff0000; }
 
-    .station-list { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; }
+    .station-list { list-style: none; margin: 0; padding: 0; max-height: 160px; overflow-y: auto; font-size: small;}
     .station-list button { width: 100%; padding: 6px 8px; border: 0; border-bottom: 1px solid #ddd; background: #fff; text-align: left; font: inherit; cursor: pointer; }
     .station-list button:hover,
     .station-list button:focus-visible { background: #f0f0f0; }

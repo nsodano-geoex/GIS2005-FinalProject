@@ -10,20 +10,23 @@
 </head>
 <body>
   <div class="layout">
-    <header class="layout-header">Header</header>
+    <header class="layout-header"><div class="headertext">Colorado Rail Service Locator</div></header>
     <aside class="layout-left" aria-label="Left sidebar">
       <section class="finder">
-        <h2>Find a station near you</h2>
+        <h2>Find a rail station near you</h2>
         <form id="finder-form">
           <label for="finder-input" class="visually-hidden">Address</label>
-          <input id="finder-input" type="text" placeholder="Enter address" autocomplete="street-address">
+          <input id="finder-input" type="text" placeholder="Enter a CO address" autocomplete="street-address">
           <button type="submit">Search</button>
         </form>
         <p id="finder-status" role="status"></p>
         <ul id="finder-results" class="station-list"></ul>
       </section>
-      <br>Legend
-      <arcgis-legend reference-element="myMap"></arcgis-legend>
+
+      <section class="finder">
+        <h2>Map Legend</h2>
+        <arcgis-legend reference-element="myMap"></arcgis-legend>
+      </section>
       <!-- Layer Visibility
       <arcgis-layer-list reference-element="myMap"></arcgis-layer-list> -->
     </aside>
@@ -39,19 +42,19 @@
         <label class="switch">
           <input type="checkbox" id="toggle-planned" role="switch" checked>
           <span class="switch-track" aria-hidden="true"></span>
-          <span>Show planned rail</span>
+          <span>Show future rail</span>
         </label>
       </div>
       <section class="rail-group rail-national">
-        <h2>National Rail (Amtrak)</h2>
+        <h2>National Rail (<a href="https://www.amtrak.com/" target="_blank">Amtrak</a>)</h2>
         <ul id="list-amtrak" class="station-list"></ul>
       </section>
       <section class="rail-group rail-regional">
-        <h2>Regional Rail (COCO)<br><small>Est. 2029</small></h2>
+        <h2>Regional Rail (<a href="https://coloradoconnector.com/" target="_blank">COCO</a>)<br><small>Est. Operation in 2029</small></h2>
         <ul id="list-coco" class="station-list"></ul>
       </section>
       <section class="rail-group rail-local">
-        <h2>Local Rail (RTD)</h2>
+        <h2>Local Rail (<a href="https://www.rtd-denver.com/" target="_blank">RTD</a>)</h2>
         <ul id="list-rtd" class="station-list"></ul>
       </section>
     </aside>
@@ -139,7 +142,7 @@
 
   // Build the RTD Rail Lines layer in one step
   const railLayer = new FeatureLayer({
-    title: "RTD Rail Lines", // name shown in the Legend / Layer List
+    title: "RTD Routes", // name shown in the Legend / Layer List
     source: railresults.features,
     objectIdField: railSource.objectIdField,
     fields: railSource.fields.map(f => f.clone()),
@@ -155,7 +158,7 @@
       }
     },
     popupTemplate: {
-      title: "RTD Rail Lines: {FID}",
+      title: "RTD Route: {FID}",
       outFields: ["*"],
       content: [{
         type: "fields",
@@ -444,8 +447,7 @@ const plannedRoutesLayer = findLayer("COCO Routes (est. 2029)");
 const cocoSection = document.querySelector(".rail-regional");
 const plannedToggle = document.getElementById("toggle-planned");
 
-console.log("COCO Routes layer type:", plannedRoutesLayer?.type,
-            "| legendEnabled:", plannedRoutesLayer?.legendEnabled);
+console.log("COCO Routes layer type:", plannedRoutesLayer?.type, "| legendEnabled:", plannedRoutesLayer?.legendEnabled);
 
 function setPlannedVisible(on) {
   showPlanned = on;
@@ -459,7 +461,12 @@ plannedToggle.addEventListener("change", () => setPlannedVisible(plannedToggle.c
 setPlannedVisible(plannedToggle.checked);             // sync map with the default (ON)
 
 </script>
-    <footer class="layout-footer">Footer</footer>
+    <footer class="layout-footer">
+      <br><strong>Developed by Noah Sodano.</strong> Front Range Community College / GIS 2005 / Fall 2026
+      <br><br>This interactive map is intended to be basic resource providing users with a better understanding of access to passenger rail transportation in Colorado, via both current and future services.
+      <br><br><em>Map created in ArcGIS Online. Claude.ai was used as a resource for Javascript development and resource integration. Header image from <a href="https://www.greaterdenvertransit.com/" target="_blank">Greater Denver Transit</a>.</em>
+      <br><em>Data provided by <a href= "https://www.bts.gov/ntad" target="_blank">National Transportation Atlas Database</a>, <a href="https://www.rtd-denver.com/" target="_blank">Regional Transportation District (RTD)</a>, and <a href="https://coloradoconnector.com/" target="_blank">Front Range Passenger Rail (FRPR) District</a>.</em>
+    </footer>
   </div>
 
 </body>
