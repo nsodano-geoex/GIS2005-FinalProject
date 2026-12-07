@@ -117,9 +117,9 @@
       type: "simple",
       symbol: {
         type: "simple-marker",
-        color: "red",
-        size: "10px",
-        outline: { color: "black", width: 1 }
+        color: "black",
+        size: "8px",
+        outline: { color: "#ff0000", width: 2 }
       }
     },
     popupTemplate: {
@@ -150,7 +150,7 @@
       symbol: {
         type: "simple-line",
         style: "solid",
-        color: "red",
+        color: "#ff0000",
         width: 2,
       }
     },
@@ -273,7 +273,7 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
 
 const [amtrakItems, cocoItems, rtdItems] = await Promise.all([
   buildStationList(findLayer("Amtrak Stations"), document.getElementById("list-amtrak"), "StationNam", "State = 'CO' AND StnType = 'TRAIN'"),
-  buildStationList(findLayer("COCO Stations (Est. 2029)"), document.getElementById("list-coco")),
+  buildStationList(findLayer("COCO Stations (est. 2029)"), document.getElementById("list-coco")),
   buildStationList(stationsLayer, document.getElementById("list-rtd"))
 ]);
 
@@ -439,8 +439,8 @@ finderForm.addEventListener("submit", async (event) => {
 });
 
 // ---------- Show planned rail toggle ----------
-const plannedStationsLayer = findLayer("COCO Stations (Est. 2029)");
-const plannedRoutesLayer = findLayer("COCO Routes (Est. 2029)");
+const plannedStationsLayer = findLayer("COCO Stations (est. 2029)");
+const plannedRoutesLayer = findLayer("COCO Routes (est. 2029)");
 const cocoSection = document.querySelector(".rail-regional");
 const plannedToggle = document.getElementById("toggle-planned");
 
