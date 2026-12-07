@@ -376,8 +376,8 @@ function renderNearest(found, { refit = false } = {}) {
   view.graphics.add(new Graphic({
     geometry: userPoint,
     symbol: {
-      type: "simple-marker", style: "diamond", color: "#3498db", size: "14px",
-      outline: { color: "white", width: 2 }
+      type: "simple-marker", style: "diamond", color: "#00c203", size: "16px",
+      outline: { color: "white", width: 1 }
     }
   }));
 
@@ -464,8 +464,9 @@ setPlannedVisible(plannedToggle.checked);             // sync map with the defau
     <footer class="layout-footer">
       <br><strong>Developed by Noah Sodano.</strong> Front Range Community College / GIS 2005 / Fall 2026
       <br><br>This interactive map is intended to be basic resource providing users with a better understanding of access to passenger rail transportation in Colorado, via both current and future services.
-      <br><br><em>Map created in ArcGIS Online. Claude.ai was used as a resource for Javascript development and resource integration. Header image from <a href="https://www.greaterdenvertransit.com/" target="_blank">Greater Denver Transit</a>.</em>
-      <br><em>Data provided by <a href= "https://www.bts.gov/ntad" target="_blank">National Transportation Atlas Database</a>, <a href="https://www.rtd-denver.com/" target="_blank">Regional Transportation District (RTD)</a>, and <a href="https://coloradoconnector.com/" target="_blank">Front Range Passenger Rail (FRPR) District</a>.</em>
+      <br><br><em>Map created using <a href="https://www.arcgis.com/" target="_blank">ArcGIS Online</a>. <a href="https://www.claude.ai/" target="_blank">Claude.ai</a> was used as a resource for Javascript development and resource integration. </em>
+      <br><em>Data provided by <a href= "https://www.bts.gov/ntad" target="_blank">National Transportation Atlas Database</a>, <a href="https://www.rtd-denver.com/" target="_blank">Regional Transportation District (RTD)</a>, and <a href="https://coloradoconnector.com/" target="_blank">Front Range Passenger Rail (FRPR) District</a>.
+      <br>Header image from <a href="https://www.greaterdenvertransit.com/" target="_blank">Greater Denver Transit</a>.</em>
     </footer>
   </div>
 
