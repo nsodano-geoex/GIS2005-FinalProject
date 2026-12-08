@@ -50,7 +50,7 @@
         <ul id="list-amtrak" class="station-list"></ul>
       </section>
       <section class="rail-group rail-regional">
-        <h2>Regional Rail (<a href="https://coloradoconnector.com/" target="_blank">COCO</a>)<br><small>Est. Operation in 2029</small></h2>
+        <h2>Regional Rail (<a href="https://coloradoconnector.com/" target="_blank">COCO</a>)<br><small>Planned for 2029-2032</small></h2>
         <ul id="list-coco" class="station-list"></ul>
       </section>
       <section class="rail-group rail-local">
@@ -276,7 +276,7 @@ async function buildStationList(layer, listEl, nameFieldOverride = null, where =
 
 const [amtrakItems, cocoItems, rtdItems] = await Promise.all([
   buildStationList(findLayer("Amtrak Stations"), document.getElementById("list-amtrak"), "StationNam", "State = 'CO' AND StnType = 'TRAIN'"),
-  buildStationList(findLayer("COCO Stations (est. 2029)"), document.getElementById("list-coco")),
+  buildStationList(findLayer("COCO Stations (planned)"), document.getElementById("list-coco")),
   buildStationList(stationsLayer, document.getElementById("list-rtd"))
 ]);
 
@@ -289,7 +289,7 @@ let lastSearch = null;    // most recent geocoded address, so we can redo the re
 
 const groups = [
   { label: "Amtrak", items: amtrakItems },
-  { label: "COCO (est. 2029)", items: cocoItems, planned: true },
+  { label: "COCO (planned)", items: cocoItems, planned: true },
   { label: "RTD", items: rtdItems }
 ];
 
@@ -442,8 +442,8 @@ finderForm.addEventListener("submit", async (event) => {
 });
 
 // ---------- Show planned rail toggle ----------
-const plannedStationsLayer = findLayer("COCO Stations (est. 2029)");
-const plannedRoutesLayer = findLayer("COCO Routes (est. 2029)");
+const plannedStationsLayer = findLayer("COCO Stations (planned)");
+const plannedRoutesLayer = findLayer("COCO Routes (planned)");
 const cocoSection = document.querySelector(".rail-regional");
 const plannedToggle = document.getElementById("toggle-planned");
 
