@@ -387,7 +387,7 @@ function renderNearest(found, { refit = false } = {}) {
     .map(g => ({ label: g.label, best: nearestStation(g.items, found.longitude, found.latitude) }))
     .filter(r => r.best);
 
-  finderStatus.textContent = `Nearest stations to ${found.address}:`;
+  finderStatus.textContent = `Nearest stations (straight-line distance) to ${found.address}:`;
   finderResults.replaceChildren(...nearest.map(({ label, best }) => {
     const li = document.createElement("li");
     const btn = document.createElement("button");
